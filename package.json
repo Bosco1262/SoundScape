@@ -1,0 +1,25 @@
+{
+  "name": "soundscape",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.3.4",
+  "scripts": {
+    "predev": "pnpm --filter @soundscape/contracts build",
+    "dev": "pnpm --parallel --filter @soundscape/api --filter @soundscape/web dev",
+    "dev:web": "pnpm --filter @soundscape/web dev",
+    "dev:api": "pnpm --filter @soundscape/api dev",
+    "build": "pnpm --filter @soundscape/contracts build && pnpm --filter @soundscape/api build && pnpm --filter @soundscape/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @soundscape/web test:e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.48.1"
+  }
+}

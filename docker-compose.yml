@@ -1,0 +1,17 @@
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - soundscape-mongo:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch { rs.initiate().ok }"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  soundscape-mongo:

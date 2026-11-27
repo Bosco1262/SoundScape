@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#18122B"/><stop offset=".55" stop-color="#7C3AED"/><stop offset="1" stop-color="#FB7185"/></linearGradient><linearGradient id="b" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#070B14"/><stop stop-color="#070B14" stop-opacity="0"/></linearGradient></defs>
+  <rect width="480" height="480" fill="url(#a)"/>
+  <circle cx="360" cy="120" r="92" fill="#FBBF24" opacity=".72"/>
+  <path d="M0 300 Q90 240 180 300 T360 300 T540 300 V480 H0Z" fill="#101827" opacity=".65"/>
+  <path d="M0 345 Q110 285 220 350 T480 330 V480 H0Z" fill="url(#b)"/>
+  <g stroke="#22D3EE" stroke-width="5" stroke-linecap="round" opacity=".8"><path d="M92 370v34M122 350v74M152 330v114M182 365v44M212 344v86M242 320v130M272 355v60"/></g>
+  <text x="42" y="70" fill="#F7F8FC" font-family="sans-serif" font-size="18" letter-spacing="6">NIGHT LINES</text>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071527"/><stop offset=".5" stop-color="#155E75"/><stop offset="1" stop-color="#22D3EE"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#F7F8FC" stop-opacity=".45"/><stop offset="1" stop-color="#F7F8FC" stop-opacity="0"/></linearGradient></defs>
+  <rect width="480" height="480" fill="url(#a)"/>
+  <circle cx="348" cy="105" r="64" fill="#E0F2FE" opacity=".78"/>
+  <path d="M0 270 Q80 225 160 275 T320 270 T480 265 V480 H0Z" fill="#083344" opacity=".75"/>
+  <g fill="none" stroke="#67E8F9" stroke-width="3" opacity=".7"><path d="M40 325 Q130 295 220 325 T410 320"/><path d="M90 365 Q190 330 290 365 T470 355"/><path d="M0 410 Q100 380 200 410 T400 400"/></g>
+  <path d="M65 260 Q100 160 135 260" fill="#B7F34A" opacity=".5"/>
+  <text x="38" y="62" fill="#F7F8FC" font-family="sans-serif" font-size="18" letter-spacing="4">岸线电台</text>
+  <text x="38" y="90" fill="#A5F3FC" font-family="sans-serif" font-size="12" letter-spacing="3">WEST LAKE AFTER DARK</text>
+</svg>

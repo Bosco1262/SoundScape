@@ -1,0 +1,21 @@
+@import 'maplibre-gl/dist/maplibre-gl.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; font-synthesis: none; }
+* { box-sizing: border-box; }
+html, body, #root { min-height: 100%; margin: 0; }
+body { background: #070B14; color: #F7F8FC; font-family: 'PingFang SC', Inter, system-ui, sans-serif; }
+button, input, textarea, select { font: inherit; }
+::selection { background: rgba(139, 92, 246, .45); }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+.maplibregl-canvas { outline: none; }
+.maplibregl-ctrl-attrib { background: rgba(7, 11, 20, .7) !important; color: #AAB4C8 !important; }
+.maplibregl-ctrl-attrib a { color: #AAB4C8 !important; }
+.region-marker { cursor: pointer; border-radius: 999px; transition: transform 180ms ease, box-shadow 180ms ease; }
+.region-marker:hover, .region-marker:focus-visible { transform: scale(1.12); box-shadow: 0 0 30px rgba(34, 211, 238, .45); outline: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}

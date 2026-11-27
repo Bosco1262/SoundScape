@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1C1210"/><stop offset=".5" stop-color="#9A3412"/><stop offset="1" stop-color="#FBBF24"/></linearGradient></defs>
+  <rect width="480" height="480" fill="url(#a)"/>
+  <circle cx="100" cy="95" r="72" fill="#FDE68A" opacity=".55"/>
+  <g fill="#101827" opacity=".8"><rect x="53" y="265" width="92" height="215"/><rect x="165" y="235" width="68" height="245"/><rect x="253" y="285" width="110" height="195"/><rect x="383" y="250" width="55" height="230"/></g>
+  <g fill="#FBBF24" opacity=".75"><rect x="76" y="300" width="18" height="28"/><rect x="112" y="300" width="18" height="28"/><rect x="185" y="275" width="16" height="24"/><rect x="282" y="320" width="20" height="30"/><rect x="326" y="320" width="20" height="30"/></g>
+  <path d="M0 235 Q120 205 240 235 T480 225" fill="none" stroke="#FDBA74" stroke-width="3" opacity=".6"/>
+  <text x="38" y="65" fill="#FFF7ED" font-family="sans-serif" font-size="20" letter-spacing="5">玉林晚风</text>
+  <text x="38" y="94" fill="#FED7AA" font-family="sans-serif" font-size="11" letter-spacing="3">CHENGDU NEIGHBORHOOD RADIO</text>
+</svg>

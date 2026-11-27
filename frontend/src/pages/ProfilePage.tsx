@@ -1,0 +1,46 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, ChevronRight, CircleUserRound, Headphones, Link2, LockKeyhole, LogOut, Music, ShieldCheck, Unlink, Vote } from 'lucide-react';
+import { overlapStrategies, type OverlapStrategy } from '@soundscape/contracts';
+import { useAuth } from '../services/auth';
+import { useSettings } from '../services/market';
+import { api } from '../services/api';
+import { Badge, Panel } from '../components/Panel';
+import { Button } from '../components/Button';
+import { AuthModal } from '../components/AuthModal';
+
+const strategyLabels: Record<OverlapStrategy, { title: string; description: string }> = {
+  keep_current: { title: '保持当前', description: '直到离开后，再切换到其他区域。' },
+  nearest_center: { title: '最近中心', description: '选择离当前位置中心最近的区域。' },
+  hottest: { title: '最高热度', description: '重叠时优先社区支持更多的区域。' },
+  latest_entry: { title: '最新进入', description: '以最近确认进入的区域为准。' },
+  manual: { title: '每次手动选择', description: '重叠时列出区域，由你决定播放。' }
+};
+
+export default function ProfilePage() {
+  const { user, logout } = useAuth();
+  const { strategy, setStrategy, autoContinue, setAutoContinue, market } = useSettings();
+  const queryClient = useQueryClient();
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const bindings = useQuery({ queryKey: ['bindings'], queryFn: api.bindings, enabled: Boolean(user) });
+  const contributions = useQuery({ queryKey: ['contributions'], queryFn: api.contributions, enabled: Boolean(user) });
+  const providers = useQuery({ queryKey: ['providers', market], queryFn: () => api.providers(market) });
+  const bindMutation = useMutation({ mutationFn: api.bind, onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['bindings'] }); setMessage('演示音乐服务已绑定，可在试听结束后继续播放。'); }, onError: (error: Error) => setMessage(error.message) });
+  const unbindMutation = useMutation({ mutationFn: api.unbind, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bindings'] }) });
+  const deleteMutation = useMutation({ mutationFn: api.deleteAccount, onSuccess: () => window.location.assign('/'), onError: (error: Error) => setMessage(error.message) });
+  if (!user) return <main className="mx-auto max-w-3xl px-4 py-12"><Panel className="overflow-hidden p-8 text-center"><span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-violet/15 text-[#C4B5FD]"><CircleUserRound size={32} /></span><h1 className="mt-5 text-2xl font-bold">你的声景，由你参与塑造</h1><p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-[#AAB4C8]">登录后管理当前提议、每区唯一投票和音乐服务绑定。这里不会保存你的发现或播放历史。</p><Button size="lg" className="mt-6" onClick={() => setLoginOpen(true)}>登录并参与</Button></Panel><AuthModal open={loginOpen} onClose={() => setLoginOpen(false)} /></main>;
+  const demoBinding = bindings.data?.items.find((binding) => binding.provider === 'demo' && binding.status === 'connected');
+  const oauthProviders = providers.data?.items.filter((provider) => provider.kind === 'music' && provider.capabilities.includes('oauth')) ?? [];
+  return <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
+    <Panel className="relative overflow-hidden p-6"><div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-cyan/10 blur-[70px]" /><div className="relative flex flex-col gap-5 sm:flex-row sm:items-center"><span className="flex h-20 w-20 items-center justify-center rounded-3xl text-3xl font-bold text-[#070B14]" style={{ background: user.avatarColor }}>{user.displayName.slice(0, 1)}</span><div className="flex-1"><div className="flex items-center gap-2"><h1 className="text-2xl font-bold">{user.displayName}</h1><Badge tone={user.role === 'admin' ? 'lime' : 'violet'}>{user.role === 'admin' ? '管理员' : '声景共创者'}</Badge></div><p className="mt-2 text-sm text-[#AAB4C8]">每一次推荐和投票，都在改变真实地点的声音。</p></div><Button variant="ghost" onClick={() => logout()}><LogOut size={16} />退出</Button></div><div className="relative mt-6 grid grid-cols-2 gap-3 border-t border-white/[.07] pt-5 sm:max-w-md"><div><p className="text-2xl font-bold text-cyan">{contributions.data?.proposals.length ?? 0}</p><p className="mt-1 text-xs text-[#8793A8]">当前提议</p></div><div><p className="text-2xl font-bold text-lime">{contributions.data?.votes.length ?? 0}</p><p className="mt-1 text-xs text-[#8793A8]">有效投票</p></div></div></Panel>
+    <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <Panel className="p-5"><div className="mb-5 flex items-center gap-2"><Headphones size={19} className="text-cyan" /><h2 className="font-semibold">试听与续播</h2></div><div className="rounded-2xl border border-white/[.08] bg-white/[.03] p-4"><div className="flex items-start gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet/15 text-[#C4B5FD]"><Link2 size={18} /></span><div className="flex-1"><p className="text-sm font-semibold">Mock Continuation <span className="ml-1 text-[10px] text-[#8793A8]">演示服务</span></p><p className="mt-1 text-xs leading-5 text-[#8793A8]">验证 30 秒试听后的账号绑定、seek 与完整播放状态。</p></div>{demoBinding && <Badge tone="lime"><Check size={12} />已绑定</Badge>}</div><Button className="mt-4 w-full" variant={demoBinding ? 'secondary' : 'primary'} disabled={bindMutation.isPending || unbindMutation.isPending} onClick={() => demoBinding ? unbindMutation.mutate('demo') : bindMutation.mutate('demo')}>{demoBinding ? <><Unlink size={15} />解除演示绑定</> : <><Link2 size={15} />绑定演示服务</>}</Button></div><div className="mt-3 flex flex-wrap gap-2">{oauthProviders.filter((provider) => provider.status !== 'mock').map((provider) => <Badge key={provider.id} tone={provider.configured ? 'cyan' : 'neutral'}>{provider.name} · {provider.configured ? '待授权' : '未接入'}</Badge>)}</div><label className="mt-4 flex cursor-pointer items-center justify-between rounded-xl border border-white/[.07] p-3"><span><span className="block text-sm font-medium">自动续播</span><span className="mt-1 block text-xs text-[#8793A8]">关闭后，试听结束只显示继续按钮</span></span><input type="checkbox" checked={autoContinue} onChange={(event) => setAutoContinue(event.target.checked)} className="h-4 w-4 accent-[#8B5CF6]" /></label>{message && <p role="status" className="mt-3 text-xs leading-5 text-cyan">{message}</p>}</Panel>
+      <Panel className="p-5"><div className="mb-4 flex items-center gap-2"><Music size={19} className="text-violet" /><h2 className="font-semibold">重叠区域策略</h2></div><div className="flex flex-col gap-2">{overlapStrategies.map((value) => <label key={value} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition ${strategy === value ? 'border-violet/35 bg-violet/[.09]' : 'border-white/[.06] hover:bg-white/[.03]'}`}><input type="radio" name="strategy" value={value} checked={strategy === value} onChange={() => setStrategy(value)} className="accent-[#8B5CF6]" /><span><span className="block text-sm font-medium">{strategyLabels[value].title}</span><span className="mt-1 block text-xs text-[#8793A8]">{strategyLabels[value].description}</span></span></label>)}</div></Panel>
+    </div>
+    <Panel className="mt-5 p-5"><div className="mb-4 flex items-center gap-2"><Vote size={19} className="text-lime" /><h2 className="font-semibold">当前贡献</h2></div><div className="grid gap-3 md:grid-cols-2"><div><h3 className="mb-3 text-xs uppercase tracking-widest text-[#8793A8]">我的提议</h3>{contributions.data?.proposals.length ? contributions.data.proposals.map((proposal) => <Link key={proposal.id} to={`/region/${proposal.regionId}`} className="mb-2 flex items-center justify-between rounded-xl bg-white/[.035] p-3 text-sm hover:bg-white/[.06]"><span className="min-w-0 truncate">{proposal.trackTitle} · {proposal.regionName}</span><span className="flex items-center gap-2 text-cyan">{proposal.supportCount} 票<ChevronRight size={14} /></span></Link>) : <p className="text-sm text-[#8793A8]">还没有提议，从附近区域推荐第一首歌吧。</p>}</div><div><h3 className="mb-3 text-xs uppercase tracking-widest text-[#8793A8]">当前投票</h3>{contributions.data?.votes.length ? contributions.data.votes.map((vote) => <Link key={vote.regionId} to={`/region/${vote.regionId}`} className="mb-2 flex items-center justify-between rounded-xl bg-white/[.035] p-3 text-sm hover:bg-white/[.06]"><span className="min-w-0 truncate">{vote.trackTitle} · {vote.regionName}</span><ChevronRight size={14} className="text-cyan" /></Link>) : <p className="text-sm text-[#8793A8]">当前没有有效投票。</p>}</div></div></Panel>
+    <Panel className="mt-5 flex flex-col gap-4 p-5 sm:flex-row sm:items-center"><LockKeyhole size={22} className="text-cyan" /><div className="flex-1"><h2 className="text-sm font-semibold">隐私最小化</h2><p className="mt-1 text-xs leading-5 text-[#8793A8]">不保存位置轨迹、发现历史或播放历史。仅保留当前提议、投票和主动绑定的账号状态。</p></div><div className="flex flex-wrap items-center gap-2"><Badge tone="cyan"><ShieldCheck size={13} />无位置历史</Badge>{deleteArmed ? <><Button size="sm" variant="danger" onClick={() => deleteMutation.mutate()} disabled={deleteMutation.isPending}>确认永久注销</Button><Button size="sm" variant="ghost" onClick={() => setDeleteArmed(false)}>取消</Button></> : <Button size="sm" variant="ghost" onClick={() => setDeleteArmed(true)}>注销账号</Button>}</div></Panel>
+  </main>;
+}
