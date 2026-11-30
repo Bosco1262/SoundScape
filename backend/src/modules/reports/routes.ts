@@ -2,10 +2,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireRole } from '../../middleware/auth';
 import { asyncRoute } from '../../middleware/asyncRoute';
-import { auditLog, listReports, metrics, moderateReport } from './service';
+import { auditLog, listMappingExceptions, listReports, metrics, moderateReport } from './service';
 import { listRegionVersions, reviewRegionVersion } from '../regions/versions';
 import { listAdminUsers, setUserStatus } from '../users/service';
-import { TrackModel } from '../../db/models';
 
 export const adminRouter = Router();
 adminRouter.use(requireRole('admin', 'moderator'));
@@ -28,6 +27,5 @@ adminRouter.patch('/users/:id/status', requireRole('admin'), asyncRoute(async (r
   response.json(await setUserStatus(request.params.id, input.status, request.user!));
 }));
 adminRouter.get('/mapping-exceptions', asyncRoute(async (_request, response) => {
-  const items = await TrackModel.find({ $or: [{ isrc: null }, { 'providerRefs.0': { $exists: false } }] }).limit(100);
-  response.json({ items: items.map((entry) => ({ id: entry._id, title: entry.title, artist: entry.artist, missingIsrc: !entry.isrc, providerRefs: entry.providerRefs.length })) });
+  response.json({ items: await listMappingExceptions() });
 }));

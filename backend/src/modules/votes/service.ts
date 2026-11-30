@@ -45,6 +45,8 @@ export async function clearVote(regionId: string, user: User): Promise<RegionDet
 }
 
 export async function reconcileVotes(regionId: string): Promise<{ before: number; after: number }> {
+  const region = await RegionModel.findById(regionId);
+  if (!region) throw new HttpError(404, '区域不存在。', 'REGION_NOT_FOUND');
   const candidates = await CandidateModel.find({ regionId });
   let before = 0;
   let after = 0;
@@ -56,4 +58,14 @@ export async function reconcileVotes(regionId: string): Promise<{ before: number
   }
   await recalculateRegion(regionId);
   return { before, after };
+}
+
+export async function reconcileAllRegions(): Promise<{ regions: number; fixed: number }> {
+  const regions = await RegionModel.find({ status: { $ne: 'hidden' } }).select('_id');
+  let fixed = 0;
+  for (const region of regions) {
+    const result = await reconcileVotes(String(region._id));
+    if (result.before !== result.after) fixed += 1;
+  }
+  return { regions: regions.length, fixed };
 }

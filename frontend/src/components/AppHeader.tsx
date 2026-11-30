@@ -21,7 +21,7 @@ export function AppHeader() {
         <NavLink to="/" className={navClass}><Map size={16} />地图</NavLink>
         <NavLink to="/leaderboard" className={navClass}><Trophy size={16} />排行榜</NavLink>
         <NavLink to="/profile" className={navClass}><UserRound size={16} />个人中心</NavLink>
-        {user?.role === 'admin' && <NavLink to="/admin" className={navClass}><Shield size={16} />管理后台</NavLink>}
+        {(user?.role === 'admin' || user?.role === 'moderator') && <NavLink to="/admin" className={navClass}><Shield size={16} />管理后台</NavLink>}
       </nav>
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         <div className="flex rounded-xl border border-white/[.08] bg-white/[.04] p-1" aria-label="首发市场">
@@ -44,7 +44,7 @@ export function BottomNavigation() {
     <NavLink to="/" className={navClass}><Map size={18} /><span>地图</span></NavLink>
     <NavLink to="/leaderboard" className={navClass}><Trophy size={18} /><span>榜单</span></NavLink>
     <NavLink to="/profile" className={navClass}><UserRound size={18} /><span>我的</span></NavLink>
-    {user?.role === 'admin' && <NavLink to="/admin" className={navClass}><Shield size={18} /><span>管理</span></NavLink>}
+    {(user?.role === 'admin' || user?.role === 'moderator') && <NavLink to="/admin" className={navClass}><Shield size={18} /><span>管理</span></NavLink>}
   </nav>;
 }
 

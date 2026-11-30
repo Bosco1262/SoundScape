@@ -1,39 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PublicConfig, Region } from '@soundscape/contracts';
+import type { Position, PublicConfig, Region } from '@soundscape/contracts';
+import { loadAmap } from './amapLoader';
 import { gcj02ToWgs84, wgs84ToGcj02 } from './coordinates';
 import { markerPosition } from './mapFeatures';
-
-declare global {
-  interface Window { AMap?: any; _AMapSecurityConfig?: { securityJsCode: string } }
-}
-
-function loadAmap(config: PublicConfig): Promise<any> {
-  if (window.AMap) return Promise.resolve(window.AMap);
-  window._AMapSecurityConfig = { securityJsCode: config.amapSecurityCode };
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = `https://webapi.amap.com/maps?v=2.0&key=${config.amapKey}`;
-    script.async = true;
-    script.onload = () => window.AMap ? resolve(window.AMap) : reject(new Error('高德地图未完成初始化'));
-    script.onerror = () => reject(new Error('高德地图脚本加载失败'));
-    document.head.appendChild(script);
-  });
-}
 
 interface Props {
   regions: Region[];
   selectedId?: string;
   onSelect: (id: string) => void;
-  center: [number, number];
+  initialCenter: Position;
+  initialZoom: number;
+  targetCenter: Position;
   config: PublicConfig;
   onViewport?: (bbox: string) => void;
+  onViewChange?: (center: Position, zoom: number) => void;
 }
 
-export function AmapCanvas({ regions, selectedId, onSelect, center, config, onViewport }: Props) {
+export function AmapCanvas({ regions, selectedId, onSelect, initialCenter, initialZoom, targetCenter, config, onViewport, onViewChange }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
-  const callbacks = useRef({ onSelect, onViewport });
-  callbacks.current = { onSelect, onViewport };
+  const callbacks = useRef({ onSelect, onViewport, onViewChange });
+  callbacks.current = { onSelect, onViewport, onViewChange };
+  const initialView = useRef({ center: initialCenter, zoom: initialZoom });
+  initialView.current = { center: initialCenter, zoom: initialZoom };
+  const lastTarget = useRef<Position>(targetCenter);
   const [amap, setAmap] = useState<any>(null);
   const [error, setError] = useState('');
 
@@ -46,11 +36,13 @@ export function AmapCanvas({ regions, selectedId, onSelect, center, config, onVi
     loadAmap(config).then((AMap) => {
       if (!active || !container.current) return;
       const instance = new AMap.Map(container.current, {
-        viewMode: '2D', zoom: 13, center: wgs84ToGcj02(center), mapStyle: 'amap://styles/darkblue'
+        viewMode: '2D', zoom: initialView.current.zoom, center: wgs84ToGcj02(initialView.current.center), mapStyle: 'amap://styles/darkblue'
       });
       map.current = instance;
       instance.on('moveend', () => {
         const bounds = instance.getBounds();
+        const currentCenter = instance.getCenter();
+        callbacks.current.onViewChange?.(gcj02ToWgs84([currentCenter.lng, currentCenter.lat]), instance.getZoom());
         const southwest = gcj02ToWgs84([bounds.getSouthWest().lng, bounds.getSouthWest().lat]);
         const northeast = gcj02ToWgs84([bounds.getNorthEast().lng, bounds.getNorthEast().lat]);
         callbacks.current.onViewport?.([...southwest, ...northeast].map((value) => value.toFixed(6)).join(','));
@@ -66,7 +58,7 @@ export function AmapCanvas({ regions, selectedId, onSelect, center, config, onVi
       map.current = null;
       setAmap(null);
     };
-  }, [config.amapKey]);
+  }, [config.amapKey, config.amapSecurityCode]);
 
   useEffect(() => {
     if (!amap || !map.current) return;
@@ -86,8 +78,11 @@ export function AmapCanvas({ regions, selectedId, onSelect, center, config, onVi
   }, [amap, regions, selectedId]);
 
   useEffect(() => {
-    map.current?.setZoomAndCenter(13, wgs84ToGcj02(center), false, 650);
-  }, [center, amap]);
+    const [lng, lat] = targetCenter;
+    if (lastTarget.current[0] === lng && lastTarget.current[1] === lat) return;
+    lastTarget.current = targetCenter;
+    map.current?.setZoomAndCenter(13, wgs84ToGcj02(targetCenter), false, 650);
+  }, [targetCenter, amap]);
 
   return <div className="absolute inset-0" aria-label="高德声景地图">
     <div ref={container} className="h-full w-full" />

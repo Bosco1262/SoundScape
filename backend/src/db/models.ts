@@ -47,7 +47,7 @@ RegionModel.schema.index({ geoShape: '2dsphere' });
 export const CandidateModel = model('Candidate', new Schema({
   _id: String, regionId: { type: String, required: true, index: true }, trackId: { type: String, required: true },
   proposedBy: { type: String, required: true }, proposerName: { type: String, required: true },
-  supportCount: { type: Number, default: 0 }, proposedAt: { type: Date, default: Date.now },
+  supportCount: { type: Number, default: 0, min: 0 }, proposedAt: { type: Date, default: Date.now },
   status: { type: String, enum: ['active', 'hidden'], default: 'active' }
 }, baseOptions));
 CandidateModel.schema.index({ regionId: 1, trackId: 1 }, { unique: true });

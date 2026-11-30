@@ -1,9 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ListMusic, LocateFixed, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import type { Position } from '@soundscape/contracts';
 import { useSettings } from '../services/market';
 import { api } from '../services/api';
+import { getAvailableMapProviders, selectMapProvider } from '../features/map/amapLoader';
 import { mapAttribution } from '../features/map/mapStyle';
 import { RegionPreview } from '../features/regions/RegionPreview';
 import { Badge, Panel } from '../components/Panel';
@@ -28,22 +30,24 @@ export default function MapPage() {
   const [listOpen, setListOpen] = useState(false);
   const [mapRequested, setMapRequested] = useState(false);
   const [providerOverrides, setProviderOverrides] = useState<Record<string, string>>({});
+  const [viewState, setViewState] = useState<{ center: Position; zoom: number }>({ center, zoom: 13 });
   const config = useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: Infinity });
   const providers = useQuery({ queryKey: ['providers', market], queryFn: () => api.providers(market) });
   const regions = useQuery({ queryKey: ['regions', market, bbox], queryFn: ({ signal }) => api.regions(market, bbox, signal), placeholderData: (previous) => previous });
   const detail = useQuery({ queryKey: ['region', selectedId], queryFn: () => api.region(selectedId!), enabled: Boolean(selectedId) });
-  const mapProviders = useMemo(() => providers.data?.items.filter((entry) => entry.kind === 'map' && entry.enabled && (entry.configured || entry.status === 'mock')) ?? [], [providers.data]);
-  const selectedProvider = mapProviders.find((entry) => entry.id === providerOverrides[market])
-    ?? mapProviders.find((entry) => entry.isDefault && (entry.configured || entry.status === 'mock'))
-    ?? mapProviders.find((entry) => entry.configured)
-    ?? mapProviders.find((entry) => entry.status === 'mock');
+  const mapProviders = useMemo(() => getAvailableMapProviders(providers.data?.items), [providers.data]);
+  const selectedProvider = selectMapProvider(providers.data?.items, providerOverrides[market]);
   const items = useMemo(() => (regions.data?.items ?? []).filter((region) => `${region.name}${region.city}`.toLowerCase().includes(query.toLowerCase())), [regions.data, query]);
+  const updateView = useCallback((nextCenter: Position, nextZoom: number) => {
+    setViewState({ center: nextCenter, zoom: nextZoom });
+  }, []);
 
   useEffect(() => {
     setSelectedId(undefined);
     setBbox(undefined);
     setListOpen(false);
-  }, [market]);
+    setViewState({ center, zoom: 13 });
+  }, [market, center]);
   useEffect(() => {
     if (items.length && (!selectedId || !items.some((region) => region.id === selectedId))) setSelectedId(items[0]!.id);
   }, [items, selectedId]);
@@ -59,8 +63,8 @@ export default function MapPage() {
     <div className="absolute inset-0 bottom-[80px] lg:bottom-0">
       {!mapRequested ? <MapBackdrop market={market} /> : <Suspense fallback={<MapBackdrop market={market} />}>
         {selectedProvider?.id === 'amap-cn' && config.data
-          ? <AmapCanvas regions={regions.data?.items ?? []} selectedId={selectedId} onSelect={selectRegion} center={center} config={config.data} onViewport={setBbox} />
-          : <MapCanvas regions={regions.data?.items ?? []} selectedId={selectedId} onSelect={selectRegion} center={center} provider={selectedProvider} config={config.data} onViewport={setBbox} />}
+          ? <AmapCanvas regions={regions.data?.items ?? []} selectedId={selectedId} onSelect={selectRegion} initialCenter={viewState.center} initialZoom={viewState.zoom} targetCenter={center} config={config.data} onViewport={setBbox} onViewChange={updateView} />
+          : <MapCanvas regions={regions.data?.items ?? []} selectedId={selectedId} onSelect={selectRegion} initialCenter={viewState.center} initialZoom={viewState.zoom} targetCenter={center} provider={selectedProvider} config={config.data} onViewport={setBbox} onViewChange={updateView} />}
       </Suspense>}
       <a href={selectedProvider?.id === 'amap-cn' ? 'https://lbs.amap.com/' : 'https://www.openstreetmap.org/copyright'} target="_blank" rel="noreferrer" className="absolute right-3 top-[72px] z-[9] rounded bg-[#070B14]/65 px-1.5 py-1 text-[9px] text-[#AAB4C8] backdrop-blur-sm hover:text-white lg:bottom-2 lg:top-auto">{mapAttribution(selectedProvider)}</a>
     </div>

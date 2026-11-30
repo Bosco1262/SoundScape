@@ -4,17 +4,20 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { randomUUID } from 'node:crypto';
-import { env } from './config/env';
+import { env, isProduction } from './config/env';
+import { asyncRoute } from './middleware/asyncRoute';
 import { optionalAuth, csrfGuard } from './middleware/auth';
 import { errorHandler, notFound } from './middleware/errors';
 import { authRouter } from './modules/auth/routes';
 import { regionRouter } from './modules/regions/routes';
 import { providerRouter } from './modules/provider-config/routes';
+import { getPublicConfig } from './modules/provider-config/service';
 import { adminRouter } from './modules/reports/routes';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  if (isProduction) app.set('trust proxy', 1);
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
@@ -31,11 +34,7 @@ export function createApp() {
   app.get('/health', (_request, response) => response.json({ ok: true, service: 'soundscape-api' }));
   app.use('/v1', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: 'draft-8' }));
   app.use('/v1', csrfGuard, optionalAuth);
-  app.get('/v1/config/public', (_request, response) => response.json({
-    demoMode: env.DEMO_MODE, maptilerKey: env.MAPTILER_API_KEY,
-    mapboxToken: env.MAPBOX_ACCESS_TOKEN, amapKey: env.AMAP_WEB_KEY,
-    amapSecurityCode: env.AMAP_SECURITY_CODE, defaultStyleUrl: env.DEFAULT_MAP_STYLE_URL
-  }));
+  app.get('/v1/config/public', asyncRoute(async (_request, response) => response.json(await getPublicConfig())));
   app.use('/v1', authRouter, regionRouter, providerRouter);
   app.use('/v1/admin', adminRouter);
   app.use(notFound);

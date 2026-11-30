@@ -4,8 +4,9 @@ import type { Express } from 'express';
 import { connectDatabase, disconnectDatabase } from '../db/connection';
 import { seedDatabase } from '../db/seed';
 import { createApp } from '../app';
+import { env } from '../config/env';
 import { validateGeometry } from '../modules/regions/geometry';
-import { UserModel, VoteModel } from '../db/models';
+import { CandidateModel, UserModel, VoteModel } from '../db/models';
 
 let app: Express;
 const clientHeader = { 'x-soundscape-client': 'web' };
@@ -29,7 +30,7 @@ describe('SoundScape API', () => {
 
   it('rejects writes for guests and invalid CSRF headers', async () => {
     await request(app).post('/v1/regions/central-park/vote').set(clientHeader).send({ candidateId: 'candidate-hudson' }).expect(401);
-    await request(app).post('/v1/auth/demo').send({ displayName: 'No CSRF' }).expect(403);
+    await request(app).post('/v1/auth/demo').send({ displayName: 'No CSRF' }).expect(400);
   });
 
   it('registers, rejects bad credentials and logs in a local email account', async () => {
@@ -80,13 +81,27 @@ describe('SoundScape API', () => {
     }).expect(201);
     expect(created.body.region.geometry.radius).toBe(200);
     expect(() => validateGeometry({ type: 'polygon', coordinates: [[[0, 0], [2, 2], [2, 0], [0, 2], [0, 0]]] })).toThrow('自交');
+    const ring200 = Array.from({ length: 200 }, (_, index) => {
+      const angle = (index / 200) * Math.PI * 2;
+      return [120.1 + 0.01 * Math.cos(angle), 30.2 + 0.01 * Math.sin(angle)] as [number, number];
+    });
+    ring200.push(ring200[0]!);
+    expect(validateGeometry({ type: 'polygon', coordinates: [ring200] }).type).toBe('polygon');
+    const ring201 = Array.from({ length: 201 }, (_, index) => {
+      const angle = (index / 201) * Math.PI * 2;
+      return [120.1 + 0.01 * Math.cos(angle), 30.2 + 0.01 * Math.sin(angle)] as [number, number];
+    });
+    ring201.push(ring201[0]!);
+    expect(() => validateGeometry({ type: 'polygon', coordinates: [ring201] })).toThrow('200 个顶点');
   });
 
   it('protects admin routes and updates provider configuration with audit', async () => {
     const agent = request.agent(app);
     await agent.post('/v1/auth/demo').set(clientHeader).send({ displayName: '后台测试', admin: true }).expect(201);
     const metrics = await agent.get('/v1/admin/metrics').expect(200);
+    const exceptions = await agent.get('/v1/admin/mapping-exceptions').expect(200);
     expect(metrics.body.activeRegions).toBeGreaterThanOrEqual(4);
+    expect(metrics.body.mappingExceptions).toBe(exceptions.body.items.length);
     const updated = await agent.patch('/v1/admin/providers/mapbox-global').set(clientHeader).send({ priority: 15 }).expect(200);
     expect(updated.body.provider.priority).toBe(15);
     const audit = await agent.get('/v1/admin/audit').expect(200);
@@ -95,6 +110,22 @@ describe('SoundScape API', () => {
     expect(preflight.body.allowed).toBe(false);
     const rolledBack = await agent.post('/v1/admin/providers/mapbox-global/rollback').set(clientHeader).expect(200);
     expect(rolledBack.body.provider.priority).toBe(20);
+
+    const prevKey = env.TOKEN_ENCRYPTION_KEY;
+    env.TOKEN_ENCRYPTION_KEY = 'soundscape-test-key-32-bytes-minimum';
+    try {
+      const configured = await agent.patch('/v1/admin/providers/mapbox-global').set(clientHeader).send({ credential: 'pk.test_mapbox_token' }).expect(200);
+      expect(configured.body.provider.configured).toBe(true);
+      expect(configured.body.provider.status).toBe('experimental');
+      await agent.post('/v1/admin/providers/mapbox-global/test').set(clientHeader).expect(200);
+      const pub = await agent.get('/v1/config/public').expect(200);
+      expect(pub.body.mapboxToken).toBe('pk.test_mapbox_token');
+      const reverted = await agent.post('/v1/admin/providers/mapbox-global/rollback').set(clientHeader).expect(200);
+      expect(reverted.body.provider.configured).toBe(false);
+      expect(reverted.body.provider.status).toBe('not_connected');
+    } finally {
+      env.TOKEN_ENCRYPTION_KEY = prevKey;
+    }
   });
 
   it('requires version review after a region receives votes', async () => {
@@ -123,10 +154,18 @@ describe('SoundScape API', () => {
     }).expect(202);
     const admin = request.agent(app);
     await admin.post('/v1/auth/demo').set(clientHeader).send({ displayName: '版本审核员', admin: true }).expect(201);
+    await admin.patch(`/v1/regions/${regionId}`).set(clientHeader).send({
+      name: '版本审核测试区域', city: '杭州', market: 'cn', source: 'manual', description: '有投票区域对所有角色返回 409。',
+      geometry: { type: 'circle', center: [120.12, 30.21], radius: 300 }
+    }).expect(409);
     await admin.patch(`/v1/admin/region-versions/${version.body.id}`).set(clientHeader).send({ approved: true, reason: '边界清晰且说明完整。' }).expect(200);
     const detail = await creator.get(`/v1/regions/${regionId}`).expect(200);
     expect(detail.body.region.version).toBe(2);
     expect(detail.body.region.geometry.radius).toBe(300);
+
+    await CandidateModel.updateOne({ _id: candidate.body.candidates[0].id }, { supportCount: 99 });
+    const reconciled = await admin.post(`/v1/admin/regions/${regionId}/reconcile`).set(clientHeader).expect(200);
+    expect(reconciled.body).toEqual({ before: 99, after: 1 });
   });
 
   it('deletes an account, its votes, bindings and sessions', async () => {
@@ -136,6 +175,7 @@ describe('SoundScape API', () => {
     const userId = me.body.user.id;
     await agent.post('/v1/regions/central-park/vote').set(clientHeader).send({ candidateId: 'candidate-hudson' }).expect(200);
     await agent.post('/v1/me/bindings').set(clientHeader).send({ provider: 'demo' }).expect(201);
+    await agent.delete('/v1/me/bindings/demo').set(clientHeader).expect(204);
     await agent.delete('/v1/me').set(clientHeader).expect(204);
     await agent.get('/v1/me').expect(200).expect(({ body }) => expect(body.user).toBeNull());
     expect(await UserModel.findById(userId)).toBeNull();
@@ -163,5 +203,11 @@ describe('SoundScape API', () => {
     const region = await admin.get('/v1/regions/brooklyn-garden').expect(200);
     expect(region.body.candidates).toHaveLength(0);
     expect(region.body.region.winningCandidateId).toBeNull();
+    const globalArch = await admin.get('/v1/leaderboards?market=global&type=architects').expect(200);
+    const cnArch = await admin.get('/v1/leaderboards?market=cn&type=architects').expect(200);
+    expect(globalArch.body.items.some((entry: any) => entry.name === 'Aya')).toBe(true);
+    expect(globalArch.body.items.some((entry: any) => entry.name === '林川')).toBe(false);
+    expect(cnArch.body.items.some((entry: any) => entry.name === '林川')).toBe(true);
+    expect(cnArch.body.items.some((entry: any) => entry.name === 'Aya')).toBe(false);
   });
 });

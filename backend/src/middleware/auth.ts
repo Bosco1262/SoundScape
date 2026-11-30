@@ -40,7 +40,7 @@ export function requireRole(...roles: Role[]) {
 
 export function csrfGuard(request: Request, _response: Response, next: NextFunction): void {
   if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return next();
-  if (request.get('x-soundscape-client') !== 'web') return next(new HttpError(403, '请求来源校验失败。', 'CSRF_REJECTED'));
+  if (request.get('x-soundscape-client') !== 'web') return next(new HttpError(400, '请求来源校验失败。', 'CSRF_REJECTED'));
   next();
 }
 

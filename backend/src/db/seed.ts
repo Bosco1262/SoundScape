@@ -1,4 +1,4 @@
-import { env } from '../config/env';
+import { env, isProduction } from '../config/env';
 import { CandidateModel, ProviderConfigModel, RegionModel, TrackModel, UserModel, VoteModel } from './models';
 import { toGeoShape } from '../modules/regions/geometry';
 
@@ -58,13 +58,14 @@ export async function seedDatabase(): Promise<void> {
 async function seedProviders(): Promise<void> {
   const globalMapDefault = !env.MAPTILER_API_KEY;
   const cnMapDefault = !env.AMAP_WEB_KEY;
+  const allowMock = !isProduction || env.DEMO_MODE;
   await ProviderConfigModel.insertMany([
-    { _id: 'carto-demo', name: 'CARTO Dark · 演示底图', kind: 'map', markets: ['global', 'cn'], status: 'mock', enabled: true, isDefault: globalMapDefault || cnMapDefault, priority: 90, capabilities: ['render'], usagePercent: 0, configured: true, message: '仅用于本地演示，生产请配置正式地图服务。' },
+    { _id: 'carto-demo', name: 'CARTO Dark · 演示底图', kind: 'map', markets: ['global', 'cn'], status: 'mock', enabled: allowMock, isDefault: !isProduction && (globalMapDefault || cnMapDefault), priority: 90, capabilities: ['render'], usagePercent: 0, configured: true, message: '仅用于本地演示，生产请配置正式地图服务。' },
     { _id: 'maptiler-global', name: 'MapTiler', kind: 'map', markets: ['global'], status: env.MAPTILER_API_KEY ? 'experimental' : 'not_connected', enabled: true, isDefault: !globalMapDefault, priority: 10, capabilities: ['render', 'geocode'], usagePercent: env.MAPTILER_API_KEY ? 18 : 0, configured: Boolean(env.MAPTILER_API_KEY), message: '海外默认地图，免费额度按账号复核。' },
     { _id: 'mapbox-global', name: 'Mapbox', kind: 'map', markets: ['global'], status: env.MAPBOX_ACCESS_TOKEN ? 'experimental' : 'not_connected', enabled: true, isDefault: false, priority: 20, capabilities: ['render', 'geocode'], usagePercent: env.MAPBOX_ACCESS_TOKEN ? 7 : 0, configured: Boolean(env.MAPBOX_ACCESS_TOKEN), message: '海外备选地图与地理编码。' },
     { _id: 'amap-cn', name: '高德地图', kind: 'map', markets: ['cn'], status: env.AMAP_WEB_KEY ? 'experimental' : 'not_connected', enabled: true, isDefault: !cnMapDefault, priority: 10, capabilities: ['render', 'geocode', 'gcj02'], usagePercent: env.AMAP_WEB_KEY ? 11 : 0, configured: Boolean(env.AMAP_WEB_KEY), message: '中国大陆地图，需正式 Web Key 与安全密钥。' },
     { _id: 'itunes-preview', name: 'Apple Search Preview', kind: 'music', markets: ['global', 'cn'], status: 'experimental', enabled: true, isDefault: true, priority: 10, capabilities: ['catalog', 'preview'], usagePercent: 22, configured: true, message: '目录和试听可用性由运行时验证。' },
-    { _id: 'demo-full', name: 'Mock Continuation', kind: 'music', markets: ['global', 'cn'], status: 'mock', enabled: true, isDefault: true, priority: 90, capabilities: ['preview', 'full', 'seek', 'oauth'], configured: true, message: '演示绑定与续播，不连接真实音乐账号。' },
+    { _id: 'demo-full', name: 'Mock Continuation', kind: 'music', markets: ['global', 'cn'], status: 'mock', enabled: allowMock, isDefault: !isProduction, priority: 90, capabilities: ['preview', 'full', 'seek', 'oauth'], configured: true, message: '演示绑定与续播，不连接真实音乐账号。' },
     { _id: 'spotify-global', name: 'Spotify', kind: 'music', markets: ['global'], status: env.SPOTIFY_CLIENT_ID ? 'experimental' : 'not_connected', enabled: true, isDefault: false, priority: 20, capabilities: ['catalog', 'full', 'seek', 'oauth'], configured: Boolean(env.SPOTIFY_CLIENT_ID), message: '完整播放要求用户 Premium 和授权。' },
     { _id: 'apple-music', name: 'Apple Music', kind: 'music', markets: ['global', 'cn'], status: 'authorization_required', enabled: false, isDefault: false, priority: 30, capabilities: ['catalog', 'full', 'seek', 'oauth'], configured: false, message: '需付费开发者计划和用户订阅。' },
     { _id: 'qqmusic-cn', name: 'QQ 音乐', kind: 'music', markets: ['cn'], status: 'authorization_required', enabled: false, isDefault: false, priority: 20, capabilities: ['catalog', 'full', 'oauth'], configured: false, message: '需商务接入和应用审核。' },

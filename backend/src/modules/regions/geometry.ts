@@ -7,12 +7,14 @@ import { CandidateModel, RegionModel, VoteModel } from '../../db/models';
 export function validateGeometry(input: RegionGeometry): RegionGeometry {
   const geometry = regionGeometrySchema.parse(input);
   if (geometry.type === 'circle') return geometry;
-  if (geometry.coordinates[0]!.length > 200) throw new HttpError(400, '多边形最多支持 200 个顶点。', 'GEOMETRY_TOO_COMPLEX');
+  let totalVertices = 0;
   for (const ring of geometry.coordinates) {
     const first = ring[0]!;
     const last = ring[ring.length - 1]!;
     if (first[0] !== last[0] || first[1] !== last[1]) throw new HttpError(400, '多边形必须闭合。', 'UNCLOSED_POLYGON');
+    totalVertices += ring.length - 1;
   }
+  if (totalVertices > 200) throw new HttpError(400, '多边形最多支持 200 个顶点。', 'GEOMETRY_TOO_COMPLEX');
   const shape = polygon(geometry.coordinates);
   if (kinks(shape).features.length > 0) throw new HttpError(400, '多边形存在自交，请调整节点。', 'SELF_INTERSECTION');
   if (area(shape) < 20 || area(shape) > 100_000_000) throw new HttpError(400, '区域面积须介于 20 平方米与 100 平方公里之间。', 'INVALID_AREA');

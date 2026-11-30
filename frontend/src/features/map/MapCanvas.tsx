@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapLibreMap, Marker, NavigationControl, type GeoJSONSource } from 'maplibre-gl';
-import type { PublicConfig, Provider, Region } from '@soundscape/contracts';
+import type { Position, PublicConfig, Provider, Region } from '@soundscape/contracts';
 import { markerPosition, regionsToFeatureCollection } from './mapFeatures';
 import { resolveMapStyle, transformMapboxRequest } from './mapStyle';
 
@@ -8,18 +8,24 @@ interface Props {
   regions: Region[];
   selectedId?: string;
   onSelect: (id: string) => void;
-  center: [number, number];
+  initialCenter: Position;
+  initialZoom: number;
+  targetCenter: Position;
   provider?: Provider;
   config?: PublicConfig;
   onViewport?: (bbox: string) => void;
+  onViewChange?: (center: Position, zoom: number) => void;
 }
 
-export function MapCanvas({ regions, selectedId, onSelect, center, provider, config, onViewport }: Props) {
+export function MapCanvas({ regions, selectedId, onSelect, initialCenter, initialZoom, targetCenter, provider, config, onViewport, onViewChange }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const markers = useRef<Marker[]>([]);
-  const callbacks = useRef({ onSelect, onViewport });
-  callbacks.current = { onSelect, onViewport };
+  const callbacks = useRef({ onSelect, onViewport, onViewChange });
+  callbacks.current = { onSelect, onViewport, onViewChange };
+  const initialView = useRef({ center: initialCenter, zoom: initialZoom });
+  initialView.current = { center: initialCenter, zoom: initialZoom };
+  const lastTarget = useRef<Position>(targetCenter);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const styleUrl = useMemo(() => resolveMapStyle(provider, config), [provider, config]);
@@ -31,8 +37,8 @@ export function MapCanvas({ regions, selectedId, onSelect, center, provider, con
     const instance = new MapLibreMap({
       container: container.current,
       style: styleUrl,
-      center,
-      zoom: 13,
+      center: initialView.current.center,
+      zoom: initialView.current.zoom,
       attributionControl: false,
       renderWorldCopies: false,
       maxPitch: 0,
@@ -58,6 +64,8 @@ export function MapCanvas({ regions, selectedId, onSelect, center, provider, con
     });
     instance.on('moveend', () => {
       const bounds = instance.getBounds();
+      const mapCenter = instance.getCenter();
+      callbacks.current.onViewChange?.([mapCenter.lng, mapCenter.lat], instance.getZoom());
       callbacks.current.onViewport?.([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].map((value) => value.toFixed(6)).join(','));
     });
     instance.on('error', (event) => {
@@ -70,7 +78,7 @@ export function MapCanvas({ regions, selectedId, onSelect, center, provider, con
       instance.remove();
       map.current = null;
     };
-  }, [styleUrl]);
+  }, [styleUrl, config?.mapboxToken]);
 
   useEffect(() => {
     if (!ready || !map.current) return;
@@ -88,8 +96,11 @@ export function MapCanvas({ regions, selectedId, onSelect, center, provider, con
   }, [regions, ready, selectedId]);
 
   useEffect(() => {
-    if (ready) map.current?.flyTo({ center, zoom: 13, duration: 650 });
-  }, [center, ready]);
+    const [lng, lat] = targetCenter;
+    if (lastTarget.current[0] === lng && lastTarget.current[1] === lat) return;
+    lastTarget.current = targetCenter;
+    if (ready) map.current?.flyTo({ center: targetCenter, zoom: 13, duration: 650 });
+  }, [targetCenter, ready]);
 
   return <div className="absolute inset-0" aria-label="声景互动地图">
     <div ref={container} className="h-full w-full" />

@@ -2,8 +2,7 @@ import { Router } from 'express';
 import { marketSchema, providerUpdateSchema, reportSchema } from '@soundscape/contracts';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { asyncRoute } from '../../middleware/asyncRoute';
-import { listProviders, mapProvider, preflightProvider, rollbackProvider, updateProvider } from './service';
-import { ProviderConfigModel } from '../../db/models';
+import { listProviders, preflightProvider, rollbackProvider, testProvider, updateProvider } from './service';
 import { createReport, leaderboard } from '../reports/service';
 import { reconcileVotes } from '../votes/service';
 
@@ -28,12 +27,8 @@ providerRouter.post('/admin/providers/:id/rollback', requireRole('admin'), async
 }));
 
 providerRouter.post('/admin/providers/:id/test', requireRole('admin'), asyncRoute(async (request, response) => {
-  const provider = await ProviderConfigModel.findById(request.params.id);
-  if (!provider) return response.status(404).json({ ok: false, message: '服务商不存在。' });
-  const started = Date.now();
-  const ok = provider.enabled && provider.configured;
-  await ProviderConfigModel.updateOne({ _id: provider._id }, { latencyMs: Date.now() - started + (ok ? 32 : 0) });
-  response.status(ok ? 200 : 422).json({ ok, message: ok ? '配置完整；真实第三方连通性仍需账号验证。' : '服务商未启用或缺少凭据。', provider: mapProvider(provider) });
+  const result = await testProvider(request.params.id);
+  response.status(result.ok ? 200 : 422).json(result);
 }));
 
 providerRouter.post('/reports', requireAuth, asyncRoute(async (request, response) => {

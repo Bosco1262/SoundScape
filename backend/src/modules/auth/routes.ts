@@ -59,7 +59,7 @@ authRouter.post('/me/bindings', requireAuth, asyncRoute(async (request, response
 authRouter.delete('/me/bindings/:provider', requireAuth, asyncRoute(async (request, response) => {
   const { MusicBindingModel } = await import('../../db/models');
   await MusicBindingModel.updateOne({ userId: request.user!.id, provider: request.params.provider }, { status: 'revoked', preferred: false });
-  response.json({ ok: true });
+  response.status(204).end();
 }));
 
 authRouter.delete('/me', requireAuth, asyncRoute(async (request, response) => {

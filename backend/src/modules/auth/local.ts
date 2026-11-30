@@ -10,6 +10,11 @@ import { createSessionForUser } from '../../middleware/auth';
 const derive = promisify(scrypt);
 const PALETTE = ['#8B5CF6', '#22D3EE', '#B7F34A', '#FB7185', '#FBBF24'];
 
+function isAdminEmail(email: string): boolean {
+  const admins = env.ADMIN_EMAILS.split(',').map((value) => value.trim().toLowerCase()).filter(Boolean);
+  return admins.includes(email);
+}
+
 async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   const hash = await derive(password, salt, 64) as Buffer;
@@ -28,11 +33,10 @@ async function verifyPassword(password: string, stored?: string | null): Promise
 export async function registerLocal(input: z.infer<typeof registerSchema>) {
   const parsed = registerSchema.parse(input);
   if (await UserModel.exists({ email: parsed.email })) throw new HttpError(409, '该邮箱已注册，请直接登录。', 'EMAIL_EXISTS');
-  const admins = env.ADMIN_EMAILS.split(',').map((value) => value.trim().toLowerCase()).filter(Boolean);
   const user = await UserModel.create({
     _id: randomUUID(), displayName: parsed.displayName, email: parsed.email,
     passwordHash: await hashPassword(parsed.password),
-    role: admins.includes(parsed.email) ? 'admin' : 'listener',
+    role: isAdminEmail(parsed.email) ? 'admin' : 'listener',
     avatarColor: PALETTE[parsed.displayName.charCodeAt(0) % PALETTE.length]
   });
   return createSessionForUser(user);
@@ -45,5 +49,9 @@ export async function loginLocal(input: z.infer<typeof localLoginSchema>) {
     throw new HttpError(401, '邮箱或密码不正确。', 'INVALID_CREDENTIALS');
   }
   if (user.status === 'disabled') throw new HttpError(403, '该账号已停用。', 'ACCOUNT_DISABLED');
+  if (isAdminEmail(parsed.email) && user.role !== 'admin') {
+    user.role = 'admin';
+    await user.save();
+  }
   return createSessionForUser(user);
 }

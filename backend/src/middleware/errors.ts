@@ -20,6 +20,7 @@ export function errorHandler(error: unknown, _request: Request, response: Respon
     response.status(error.status).json({ code: error.code, message: error.message });
     return;
   }
-  console.error(error);
+  const requestId = response.getHeader('x-request-id');
+  console.error(JSON.stringify({ level: 'error', requestId, code: 'INTERNAL_ERROR', message: error instanceof Error ? error.message : 'unknown error' }));
   response.status(500).json({ code: 'INTERNAL_ERROR', message: '服务暂时不可用，请稍后重试。' });
 }

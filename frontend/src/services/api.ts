@@ -51,7 +51,7 @@ export const api = {
   mappingExceptions: () => apiFetch<{ items: any[] }>('/admin/mapping-exceptions'),
   bindings: () => apiFetch<{ items: MusicBinding[] }>('/me/bindings'),
   bind: (provider: string) => apiFetch<{ binding: MusicBinding }>('/me/bindings', { method: 'POST', body: JSON.stringify({ provider }) }),
-  unbind: (provider: string) => apiFetch<{ ok: boolean }>(`/me/bindings/${provider}`, { method: 'DELETE' }),
+  unbind: (provider: string) => apiFetch<void>(`/me/bindings/${provider}`, { method: 'DELETE' }),
   deleteAccount: () => apiFetch<void>('/me', { method: 'DELETE' }),
   contributions: () => apiFetch<{ proposals: Array<{ id: string; regionId: string; regionName: string; trackId: string; trackTitle: string; supportCount: number }>; votes: Array<{ regionId: string; regionName: string; candidateId: string; trackTitle: string }> }>('/me/contributions'),
   leaderboard: (market: Market, type: 'tracks' | 'architects') => apiFetch<{ items: any[] }>(`/leaderboards?market=${market}&type=${type}`),
@@ -61,7 +61,8 @@ export const api = {
   audit: () => apiFetch<{ items: any[] }>('/admin/audit'),
   moderateReport: (id: string, status: 'resolved' | 'dismissed', action: 'none' | 'hide') => apiFetch<{ ok: boolean }>(`/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status, action }) }),
   regionVersions: () => apiFetch<{ items: any[] }>('/admin/region-versions'),
-  reviewRegionVersion: (id: string, approved: boolean, reason: string) => apiFetch<{ id: string; status: string }>(`/admin/region-versions/${id}`, { method: 'PATCH', body: JSON.stringify({ approved, reason }) })
+  reviewRegionVersion: (id: string, approved: boolean, reason: string) => apiFetch<{ id: string; status: string }>(`/admin/region-versions/${id}`, { method: 'PATCH', body: JSON.stringify({ approved, reason }) }),
+  reconcileRegion: (id: string) => apiFetch<{ before: number; after: number }>(`/admin/regions/${id}/reconcile`, { method: 'POST' })
 };
 
 export function winningCandidate(detail?: RegionDetail): Candidate | undefined {

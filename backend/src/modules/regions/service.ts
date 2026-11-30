@@ -44,7 +44,7 @@ export async function updateRegion(regionId: string, input: CreateRegionInput, u
   const region = await RegionModel.findById(regionId);
   if (!region) throw new HttpError(404, '区域不存在。', 'REGION_NOT_FOUND');
   if (region.createdBy !== user.id && user.role !== 'admin') throw new HttpError(403, '只有创建者或管理员可以修改区域。', 'FORBIDDEN');
-  if (region.totalVotes > 0 && user.role !== 'admin') throw new HttpError(409, '已有投票的区域需要提交新版本并由管理员审核。', 'VERSION_REQUIRED');
+  if (region.totalVotes > 0) throw new HttpError(409, '已有投票的区域需要提交新版本并由管理员审核。', 'VERSION_REQUIRED');
   const geometry = validateGeometry(input.geometry);
   await RegionModel.updateOne({ _id: regionId }, { ...input, geometry, geoShape: toGeoShape(geometry), $inc: { version: 1 } });
   return getRegionDetail(regionId, user.id);
@@ -54,7 +54,7 @@ export async function deleteRegion(regionId: string, user: User): Promise<void> 
   const region = await RegionModel.findById(regionId);
   if (!region) throw new HttpError(404, '区域不存在。', 'REGION_NOT_FOUND');
   if (region.createdBy !== user.id && user.role !== 'admin') throw new HttpError(403, '没有删除此区域的权限。', 'FORBIDDEN');
-  if (region.totalVotes > 0 && user.role !== 'admin') throw new HttpError(409, '已有投票的区域只能提交新版本。', 'VERSION_REQUIRED');
+  if (region.totalVotes > 0) throw new HttpError(409, '已有投票的区域只能提交新版本。', 'VERSION_REQUIRED');
   await RegionModel.deleteOne({ _id: regionId });
   await CandidateModel.deleteMany({ regionId });
   await VoteModel.deleteMany({ regionId });

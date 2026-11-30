@@ -6,6 +6,7 @@ import { createRegionSchema, type CreateRegionInput, type Position } from '@soun
 import { useSettings } from '../services/market';
 import { useAuth } from '../services/auth';
 import { api } from '../services/api';
+import { selectMapProvider } from '../features/map/amapLoader';
 import { regionCenter } from '../features/location/geo';
 import { RegionEditorMap } from '../features/regions/RegionEditorMap';
 import { Badge, Panel } from '../components/Panel';
@@ -21,7 +22,10 @@ export default function CreateRegionPage() {
   const [params] = useSearchParams();
   const editId = params.get('region');
   const existing = useQuery({ queryKey: ['region', editId], queryFn: () => api.region(editId!), enabled: Boolean(editId) });
+  const activeMarket = existing.data?.region.market ?? market;
   const config = useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: Infinity });
+  const providers = useQuery({ queryKey: ['providers', activeMarket], queryFn: () => api.providers(activeMarket) });
+  const mapProvider = selectMapProvider(providers.data?.items);
   const [name, setName] = useState('');
   const [city, setCity] = useState(market === 'cn' ? '杭州' : 'New York');
   const [description, setDescription] = useState('由社区共同规划声音边界，让每一次经过都与这里的氛围相遇。');
@@ -99,7 +103,7 @@ export default function CreateRegionPage() {
         <Button type="submit" size="lg" disabled={pending}>{pending ? '正在提交…' : editId && (existing.data?.region.totalVotes ?? 0) > 0 ? '提交新版本审核' : editId ? '保存区域修改' : '发布声景区域'}</Button>
       </form>
       <Panel className="flex min-w-0 flex-col p-3 sm:p-4"><div className="mb-3 flex flex-wrap items-center gap-2"><div className="flex rounded-xl bg-white/[.05] p-1"><Button type="button" variant={mode === 'polygon' ? 'primary' : 'ghost'} size="sm" onClick={() => setMode('polygon')}><Hexagon size={15} />多边形</Button><Button type="button" variant={mode === 'circle' ? 'primary' : 'ghost'} size="sm" onClick={() => setMode('circle')}><Circle size={15} />圆形</Button></div><Badge tone={source === 'poi' ? 'lime' : 'neutral'}>{source === 'poi' ? 'POI 已确认' : '手动规划'}</Badge><div className="ml-auto flex gap-1"><Button variant="ghost" size="sm" onClick={() => setPoints((current) => current.slice(0, -1))} disabled={mode !== 'polygon' || !points.length}><Undo2 size={14} />撤销</Button><Button variant="ghost" size="sm" onClick={() => setPoints([])} disabled={mode !== 'polygon' || !points.length}><RotateCcw size={14} />清空</Button></div></div>
-        <div className="min-h-[380px] flex-1"><RegionEditorMap key={mapCenter.join(',')} mode={mode} points={points} onPointsChange={updatePoints} circleCenter={circleCenter} onCircleCenterChange={updateCenter} radius={radius} center={mapCenter} config={config.data} /></div>
+        <div className="min-h-[380px] flex-1"><RegionEditorMap key={mapCenter.join(',')} mode={mode} points={points} onPointsChange={updatePoints} circleCenter={circleCenter} onCircleCenterChange={updateCenter} radius={radius} center={mapCenter} provider={mapProvider} config={config.data} /></div>
         <div className="mt-3 flex flex-col gap-3 rounded-xl bg-white/[.035] p-3">{mode === 'circle' ? <label className="flex items-center gap-3 text-xs text-[#AAB4C8]"><span className="w-16">半径 {radius} 米</span><input type="range" min={20} max={5000} step={20} value={radius} onChange={(event) => setRadius(Number(event.target.value))} className="flex-1 accent-[#8B5CF6]" /></label> : <p className="text-xs text-[#8793A8]">当前 {points.length} 个顶点；至少需要 3 个，提交前自动闭合。</p>}<details><summary className="cursor-pointer text-xs text-cyan">键盘坐标辅助输入</summary><div className="mt-3 flex gap-2"><textarea value={coordinateText} onChange={(event) => setCoordinateText(event.target.value)} rows={3} aria-label="WGS84 坐标，每行一个顶点" placeholder="120.155, 30.274&#10;120.161, 30.275&#10;120.160, 30.269" className="flex-1 rounded-lg border border-white/10 bg-[#070B14] p-2 font-mono text-xs text-white outline-none" /><Button variant="secondary" size="sm" onClick={applyCoordinates}>应用坐标</Button></div></details></div>
       </Panel>
     </div>

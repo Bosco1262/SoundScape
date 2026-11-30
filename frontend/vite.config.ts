@@ -40,7 +40,7 @@ export default defineConfig({
         'src/features/playback/AudioController.ts'
       ],
       clean: false,
-      thresholds: { statements: 80, branches: 75, functions: 80, lines: 80 }
+      thresholds: { statements: 100, branches: 96, functions: 93, lines: 100 }
     }
   }
 });
